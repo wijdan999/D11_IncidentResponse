@@ -1,12 +1,12 @@
 package model;
 
+import exception.AnalystUnavailableException;
 import exception.InvalidIncidentException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Laporan insiden. Memiliki RiskAssessment, daftar ResponseAction, dan daftar ResolutionHistory (composition). */
 public class IncidentReport {
     private final String id;
     private final String title;
@@ -14,6 +14,7 @@ public class IncidentReport {
     private final String reporter;
     private final LocalDateTime reportedAt = LocalDateTime.now();
     private Status status = Status.REPORTED;
+    private SecurityAnalyst assignee;
     private final RiskAssessment risk;
     private final List<ResponseAction> actions = new ArrayList<>();
     private final List<ResolutionHistory> history = new ArrayList<>();
@@ -33,7 +34,7 @@ public class IncidentReport {
                 "Insiden dilaporkan, skor risiko " + risk.getInitialScore() + " (" + risk.getSeverity() + ")");
     }
 
-    /** Semua catatan riwayat dibuat lewat sini, jadi tidak ada perubahan yang terlewat (BR-05). */
+    // semua riwayat lewat sini (BR-05)
     private void log(HistoryType type, String actor, String note) {
         history.add(new ResolutionHistory(type, actor, note));
     }
@@ -44,34 +45,65 @@ public class IncidentReport {
         log(HistoryType.STATUS_CHANGE, actor, old + " -> " + next);
     }
 
-    /** Maju satu langkah: REPORTED -> TRIAGED -> ASSIGNED -> IN_PROGRESS. */
-    public void advance(String actor) throws InvalidIncidentException {
-        if (status.ordinal() >= Status.IN_PROGRESS.ordinal())
-            throw new InvalidIncidentException("Dari status " + status + " gunakan resolve() atau close()");
-        changeStatus(status.next(), actor);
+    private String assigneeName() {
+        return assignee == null ? "-" : assignee.getName();
     }
 
-    public int addAction(ResponseAction action, String actor) throws InvalidIncidentException {
-        if (status != Status.IN_PROGRESS)
+    public void triage(String actor) throws InvalidIncidentException {
+        if (status != Status.REPORTED) throw new InvalidIncidentException("Triase hanya untuk insiden REPORTED");
+        changeStatus(Status.TRIAGED, actor);
+    }
+
+    public void assign(SecurityAnalyst analyst, String actor)
+            throws InvalidIncidentException, AnalystUnavailableException {
+        if (status != Status.TRIAGED) throw new InvalidIncidentException("Penugasan hanya untuk insiden TRIAGED");
+        if (analyst == null) throw new InvalidIncidentException("Analis wajib dipilih");
+        analyst.checkCanTake(this);
+        analyst.take(this);
+        assignee = analyst;
+        log(HistoryType.ASSIGNMENT, actor, "Ditugaskan ke " + analyst.getName());
+        changeStatus(Status.ASSIGNED, actor);
+    }
+
+    public void reassign(SecurityAnalyst newAnalyst, String actor)
+            throws InvalidIncidentException, AnalystUnavailableException {
+        if (status != Status.ASSIGNED && status != Status.IN_PROGRESS) {
+            throw new InvalidIncidentException("Pengalihan hanya untuk insiden ASSIGNED atau IN_PROGRESS");
+        }
+        if (newAnalyst == null) throw new InvalidIncidentException("Analis tujuan wajib dipilih");
+        if (newAnalyst == assignee) throw new InvalidIncidentException("Analis tujuan sama dengan analis saat ini");
+        newAnalyst.checkCanTake(this);
+        SecurityAnalyst old = assignee;
+        old.release(this);
+        newAnalyst.take(this);
+        assignee = newAnalyst;
+        log(HistoryType.ASSIGNMENT, actor, "Dialihkan dari " + old.getName() + " ke " + newAnalyst.getName());
+    }
+
+    public void startHandling() throws InvalidIncidentException {
+        if (status != Status.ASSIGNED) throw new InvalidIncidentException("Penanganan hanya bisa dimulai dari ASSIGNED");
+        changeStatus(Status.IN_PROGRESS, assigneeName());
+    }
+
+    public int addAction(ResponseAction action) throws InvalidIncidentException {
+        if (status != Status.IN_PROGRESS) {
             throw new InvalidIncidentException("Tindakan hanya boleh dicatat saat status IN_PROGRESS");
+        }
         int before = risk.getCurrentScore();
         int reduction = action.execute(risk);
         actions.add(action);
-        log(HistoryType.ACTION, actor, action + " (skor " + before + " -> " + risk.getCurrentScore() + ")");
+        log(HistoryType.ACTION, assigneeName(), action + " (skor " + before + " -> " + risk.getCurrentScore() + ")");
         return reduction;
     }
 
-    public void resolve(String summary, String actor) throws InvalidIncidentException {
-        if (status != Status.IN_PROGRESS)
-            throw new InvalidIncidentException("Hanya insiden IN_PROGRESS yang bisa diselesaikan");
-        if (actions.isEmpty())
-            throw new InvalidIncidentException("Catat minimal satu tindakan sebelum menyelesaikan");
-        if (!risk.isSafe())
-            throw new InvalidIncidentException("Risiko belum aman (skor " + risk.getCurrentScore() + ")");
-        if (summary == null || summary.isBlank())
-            throw new InvalidIncidentException("Ringkasan penyelesaian wajib diisi");
-        changeStatus(Status.RESOLVED, actor);
-        log(HistoryType.STATUS_CHANGE, actor, "Ringkasan: " + summary.trim());
+    public void resolve(String summary) throws InvalidIncidentException {
+        if (status != Status.IN_PROGRESS) throw new InvalidIncidentException("Hanya insiden IN_PROGRESS yang bisa diselesaikan");
+        if (actions.isEmpty()) throw new InvalidIncidentException("Catat minimal satu tindakan sebelum menyelesaikan");
+        if (!risk.isSafe()) throw new InvalidIncidentException("Risiko belum aman (skor " + risk.getCurrentScore() + ")");
+        if (summary == null || summary.isBlank()) throw new InvalidIncidentException("Ringkasan penyelesaian wajib diisi");
+        changeStatus(Status.RESOLVED, assigneeName());
+        log(HistoryType.STATUS_CHANGE, assigneeName(), "Ringkasan: " + summary.trim());
+        assignee.release(this);
     }
 
     public void close(String actor) throws InvalidIncidentException {
@@ -86,11 +118,14 @@ public class IncidentReport {
     public String getReporter() { return reporter; }
     public LocalDateTime getReportedAt() { return reportedAt; }
     public Status getStatus() { return status; }
+    public SecurityAnalyst getAssignee() { return assignee; }
     public RiskAssessment getRisk() { return risk; }
     public List<ResponseAction> getActions() { return Collections.unmodifiableList(actions); }
     public List<ResolutionHistory> getHistory() { return Collections.unmodifiableList(history); }
 
-    @Override public String toString() {
-        return id + " | " + title + " | " + risk.getSeverity() + " (" + risk.getCurrentScore() + ") | " + status;
+    @Override
+    public String toString() {
+        return id + " | " + title + " | " + risk.getSeverity() + " (" + risk.getCurrentScore() + ") | "
+                + status + " | " + assigneeName();
     }
 }

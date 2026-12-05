@@ -1,43 +1,73 @@
+import exception.AnalystUnavailableException;
 import exception.InvalidIncidentException;
 import model.*;
 
 public class Main {
-    public static void main(String[] args) {
-        try {
-            RiskAssessment risk = new RiskAssessment(new ThreatCategory("Phishing", 1), 4, 4);
-            IncidentReport r = new IncidentReport("INC-001", "Email palsu HRD", "Minta login ulang", "Andi", risk);
-            System.out.println(r);
+    public static void main(String[] args) throws Exception {
+        ThreatCategory phishing = new ThreatCategory("Phishing", 1);
+        ThreatCategory malware = new ThreatCategory("Malware", 2);
 
-            coba(() -> r.addAction(new ContainmentAction("Isolasi PC"), "Rina"));   // belum IN_PROGRESS
+        SecurityAnalyst rina = new SecurityAnalyst("A01", "Rina", "Phishing", AnalystLevel.SENIOR, 3);
+        SecurityAnalyst budi = new SecurityAnalyst("A02", "Budi", "Malware", AnalystLevel.JUNIOR, 3);
+        SecurityAnalyst sari = new SecurityAnalyst("A03", "Sari", "DDoS", AnalystLevel.JUNIOR, 1);
 
-            r.advance("Rina"); r.advance("Rina"); r.advance("Rina");
-            System.out.println("Setelah advance x3: " + r.getStatus());
+        // Insiden CRITICAL (skor 17)
+        IncidentReport a = new IncidentReport("INC-001", "Email palsu HRD", "-", "Andi",
+                new RiskAssessment(phishing, 4, 4));
+        a.triage("Manajer");
+        System.out.println("1) Critical ke Budi (junior, bukan spesialis phishing):");
+        coba(() -> a.assign(budi, "Manajer"));
+        System.out.println("2) Critical ke Rina (spesialis + senior):");
+        a.assign(rina, "Manajer");
+        System.out.println("   " + a + "  | " + rina);
 
-            r.addAction(new ContainmentAction("Isolasi PC"), "Rina");
-            coba(() -> r.resolve("Sudah beres", "Rina"));                           // belum aman
+        System.out.println("3) Alihkan ke Budi (masih ditolak karena CRITICAL):");
+        coba(() -> a.reassign(budi, "Manajer"));
 
-            r.addAction(new EradicationAction("Hapus email dan reset password"), "Rina");
-            r.addAction(new RecoveryAction("Pulihkan akun"), "Rina");
-            r.addAction(new EradicationAction("Patch gateway"), "Rina");
-            System.out.println(r);
+        a.startHandling();
+        a.addAction(new ContainmentAction("Isolasi PC"));
+        a.addAction(new EradicationAction("Hapus email, reset password"));
+        a.addAction(new RecoveryAction("Pulihkan akun"));
+        a.addAction(new EradicationAction("Patch gateway"));
+        a.resolve("Ancaman dinetralkan");
+        a.close("Manajer");
+        System.out.println("4) Selesai: " + a + "  | " + rina);
 
-            r.resolve("Ancaman dinetralkan", "Rina");
-            r.close("Rina");
-            System.out.println(r);
-            coba(() -> r.advance("Rina"));                                           // sudah CLOSED
+        // Insiden berisiko rendah boleh ke analis non-spesialis
+        IncidentReport b = new IncidentReport("INC-002", "Malware ringan", "-", "Citra",
+                new RiskAssessment(malware, 1, 2));
+        b.triage("Manajer");
+        b.assign(budi, "Manajer");
+        System.out.println("5) Non-critical ke Budi: " + b);
 
-            System.out.println("\n=== Riwayat " + r.getId() + " ===");
-            for (ResolutionHistory h : r.getHistory()) System.out.println(h);
-        } catch (InvalidIncidentException e) {
-            System.out.println("Error tak terduga: " + e.getMessage());
-        }
+        // Kapasitas penuh (Sari kapasitas 1)
+        IncidentReport c = new IncidentReport("INC-003", "Scan mencurigakan", "-", "Eko",
+                new RiskAssessment(malware, 1, 1));
+        IncidentReport d = new IncidentReport("INC-004", "Scan lagi", "-", "Eko",
+                new RiskAssessment(malware, 1, 1));
+        c.triage("Manajer"); d.triage("Manajer");
+        c.assign(sari, "Manajer");
+        System.out.println("6) Sari penuh:");
+        coba(() -> d.assign(sari, "Manajer"));
+
+        System.out.println("7) Analis UNAVAILABLE:");
+        sari.setStatus(AnalystStatus.UNAVAILABLE);
+        coba(() -> d.assign(sari, "Manajer"));
+
+        System.out.println("8) Alihkan INC-004? belum ASSIGNED:");
+        coba(() -> d.reassign(budi, "Manajer"));
+        d.assign(budi, "Manajer");
+        d.reassign(rina, "Manajer");
+        System.out.println("   Setelah dialihkan: " + d + "\n   " + budi + "\n   " + rina);
+
+        System.out.println("\n=== Riwayat INC-004 ===");
+        for (ResolutionHistory h : d.getHistory()) System.out.println(h);
     }
 
-    interface Langkah { void run() throws InvalidIncidentException; }
+    interface Langkah { void run() throws InvalidIncidentException, AnalystUnavailableException; }
 
-    /** Menjalankan langkah yang DIHARAPKAN gagal, lalu mencetak alasannya. */
     static void coba(Langkah l) {
-        try { l.run(); System.out.println("  (seharusnya gagal!)"); }
-        catch (InvalidIncidentException e) { System.out.println("  Ditolak: " + e.getMessage()); }
+        try { l.run(); System.out.println("   (seharusnya gagal!)"); }
+        catch (InvalidIncidentException | AnalystUnavailableException e) { System.out.println("   Ditolak: " + e.getMessage()); }
     }
 }
