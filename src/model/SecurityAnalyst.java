@@ -36,6 +36,29 @@ public class SecurityAnalyst {
         return true;
     }
 
+    // Satu sumber kebenaran BR-03 lalu BR-02; dipakai saat menugaskan dan untuk menampilkan keterangan per analis
+    public void checkEligibility(IncidentReport incident) throws BusinessRuleException {
+        if (!hasCapacity()) {
+            throw new BusinessRuleException("BR-03", "Kapasitas analis penuh (" + activeIncidentCount + "/" + MAX_ACTIVE_INCIDENTS + " insiden aktif)");
+        }
+        if (!isAvailable()) {
+            throw new BusinessRuleException("BR-02", name + " tidak tersedia (status " + status + ")");
+        }
+        if (!isQualifiedFor(incident)) {
+            throw new BusinessRuleException("BR-02", "Bukan spesialis " + incident.getCategory() + " dan belum berlevel SENIOR (level " + level + ")");
+        }
+    }
+
+    // null jika analis memenuhi syarat
+    public String getIneligibilityReason(IncidentReport incident) {
+        try {
+            checkEligibility(incident);
+            return null;
+        } catch (BusinessRuleException e) {
+            return e.getMessage();
+        }
+    }
+
     public void takeIncident() throws BusinessRuleException {
         if (!hasCapacity()) throw new BusinessRuleException("BR-03", name + " sudah menangani " + MAX_ACTIVE_INCIDENTS + " insiden aktif");
         activeIncidentCount++;

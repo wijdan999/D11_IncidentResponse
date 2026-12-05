@@ -26,8 +26,11 @@ public abstract class ResponseAction {
 
     public abstract String getDetail();
 
-    // BR-06: hitung efektivitas, simpan hasilnya, lalu turunkan skor risiko
-    public int execute(IncidentReport incident) {
+    // BR-06: hitung efektivitas, simpan hasilnya, lalu turunkan skor risiko.
+    // Sengaja package-private: hanya IncidentReport.performAction() yang boleh memanggilnya,
+    // sehingga tindakan tidak bisa dijalankan di luar aturan status dan pelaksana.
+    int execute(IncidentReport incident) throws BusinessRuleException {
+        if (executedAt != null) throw new BusinessRuleException("VALIDASI", "Tindakan " + actionId + " sudah pernah dijalankan");
         int points = calculateEffectiveness(incident);
         this.reductionPoints = points;
         this.executedAt = LocalDateTime.now();

@@ -20,7 +20,7 @@ public class RiskAssessment {
     }
 
     // BR-01: skor = impact x likelihood x bobot kategori, dibatasi 1 sampai 25
-    public int calculateScore(double baseWeight) {
+    private int calculateScore(double baseWeight) {
         int score = (int) Math.round(impact * likelihood * baseWeight);
         initialScore = Math.max(1, Math.min(25, score));
         currentScore = initialScore;

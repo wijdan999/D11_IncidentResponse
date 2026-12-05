@@ -19,20 +19,23 @@ public class IncidentReport implements Comparable<IncidentReport> {
     private final List<ResolutionHistory> histories = new ArrayList<>();
 
     public IncidentReport(String incidentId, String title, String description, String reporter,
-                          ThreatCategory category, RiskAssessment riskAssessment) throws BusinessRuleException {
+                          ThreatCategory category, int impact, int likelihood) throws BusinessRuleException {
         if (incidentId == null || incidentId.isBlank()) throw new BusinessRuleException("VALIDASI", "ID insiden wajib diisi");
         if (title == null || title.isBlank()) throw new BusinessRuleException("VALIDASI", "Judul insiden wajib diisi");
+        if (description == null || description.isBlank()) throw new BusinessRuleException("VALIDASI", "Deskripsi insiden wajib diisi");
         if (reporter == null || reporter.isBlank()) throw new BusinessRuleException("VALIDASI", "Nama pelapor wajib diisi");
-        if (category == null || riskAssessment == null) throw new BusinessRuleException("VALIDASI", "Kategori dan penilaian risiko wajib ada");
+        if (category == null) throw new BusinessRuleException("VALIDASI", "Kategori ancaman wajib dipilih");
         this.incidentId = incidentId.trim();
         this.title = title.trim();
-        this.description = description == null ? "" : description.trim();
+        this.description = description.trim();
         this.category = category;
-        this.riskAssessment = riskAssessment;
+        // Komposisi: RiskAssessment dibuat dan dimiliki penuh oleh IncidentReport, bobot diambil dari kategori (BR-01)
+        this.riskAssessment = new RiskAssessment(impact, likelihood, category.getBaseWeight());
         record(HistoryEventType.INCIDENT_REPORTED, reporter.trim(), "Insiden dilaporkan");
     }
 
-    // BR-04: status hanya boleh maju satu langkah, dan CLOSED butuh minimal satu tindakan
+    // BR-04: status hanya maju satu langkah, CLOSED butuh minimal satu tindakan
+    // BR-06: RESOLVED hanya boleh jika skor risiko sudah aman; saat RESOLVED beban analis dilepas otomatis
     public void changeStatus(IncidentStatus newStatus, String actor) throws BusinessRuleException {
         if (!status.canTransitionTo(newStatus)) {
             throw new BusinessRuleException("BR-04", "Status tidak boleh berubah dari " + status + " ke " + newStatus);
@@ -40,9 +43,16 @@ public class IncidentReport implements Comparable<IncidentReport> {
         if (newStatus == IncidentStatus.CLOSED && !canBeClosed()) {
             throw new BusinessRuleException("BR-04", "Insiden belum punya tindakan penanganan, belum bisa ditutup");
         }
+        if (newStatus == IncidentStatus.RESOLVED && !riskAssessment.isSafe()) {
+            throw new BusinessRuleException("BR-06", "Skor risiko masih " + riskAssessment.getCurrentScore()
+                    + ", belum mencapai ambang aman (" + RiskAssessment.SAFE_THRESHOLD + ")");
+        }
         IncidentStatus old = status;
         status = newStatus;
         record(HistoryEventType.STATUS_CHANGED, actor, old + " -> " + newStatus);
+        if (newStatus == IncidentStatus.RESOLVED && assignedAnalyst != null) {
+            assignedAnalyst.releaseIncident();
+        }
     }
 
     public void assignAnalyst(SecurityAnalyst analyst, String actor) throws BusinessRuleException {
@@ -73,19 +83,27 @@ public class IncidentReport implements Comparable<IncidentReport> {
 
     private void checkEligible(SecurityAnalyst analyst) throws BusinessRuleException {
         if (analyst == null) throw new BusinessRuleException("VALIDASI", "Analis wajib dipilih");
-        if (!analyst.hasCapacity()) {
-            throw new BusinessRuleException("BR-03", analyst.getName() + " sudah penuh (" + SecurityAnalyst.MAX_ACTIVE_INCIDENTS + " insiden aktif)");
-        }
-        if (!analyst.isQualifiedFor(this)) {
-            throw new BusinessRuleException("BR-02", analyst.getName() + " tidak memenuhi syarat untuk insiden "
-                    + riskAssessment.getLevel() + " kategori " + category);
-        }
+        analyst.checkEligibility(this);
     }
 
-    public void addAction(ResponseAction action) {
+    // Satu pintu untuk menjalankan tindakan penanganan (KF-06, BR-05, BR-06):
+    // cek status dan pelaksana, jalankan (polimorfik), catat riwayat, lalu RESOLVED otomatis jika sudah aman.
+    public int performAction(ResponseAction action) throws BusinessRuleException {
+        if (action == null) throw new BusinessRuleException("VALIDASI", "Tindakan wajib ada");
+        if (status != IncidentStatus.IN_PROGRESS) {
+            throw new BusinessRuleException("BR-04", "Tindakan hanya bisa dijalankan pada insiden IN_PROGRESS (status saat ini " + status + ")");
+        }
+        if (action.getExecutedBy() != assignedAnalyst) {
+            throw new BusinessRuleException("VALIDASI", "Tindakan hanya boleh dijalankan oleh analis yang ditugaskan");
+        }
+        int points = action.execute(this);
         actions.add(action);
         record(HistoryEventType.ACTION_EXECUTED, action.getExecutedBy().getName(),
-                action.getActionType() + ": " + action.getDescription() + " (turun " + action.getReductionPoints() + " poin)");
+                action.getActionType() + ": " + action.getDescription() + " (turun " + points + " poin)");
+        if (riskAssessment.isSafe()) {
+            changeStatus(IncidentStatus.RESOLVED, action.getExecutedBy().getName());
+        }
+        return points;
     }
 
     public void addHistory(ResolutionHistory entry) { histories.add(entry); }

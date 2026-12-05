@@ -3,6 +3,9 @@ package model;
 import exception.BusinessRuleException;
 
 public class ThreatCategory {
+    public static final double MIN_WEIGHT = 0.5;
+    public static final double MAX_WEIGHT = 2.0;
+
     private final String categoryId;
     private final String name;
     private final String description;
@@ -19,7 +22,9 @@ public class ThreatCategory {
     }
 
     public void setBaseWeight(double baseWeight) throws BusinessRuleException {
-        if (baseWeight <= 0) throw new BusinessRuleException("BR-01", "Bobot kategori harus lebih dari 0");
+        if (baseWeight < MIN_WEIGHT || baseWeight > MAX_WEIGHT) {
+            throw new BusinessRuleException("BR-01", "Bobot kategori harus antara " + MIN_WEIGHT + " dan " + MAX_WEIGHT);
+        }
         this.baseWeight = baseWeight;
     }
 
