@@ -8,24 +8,26 @@ public class Main {
             IncidentReport r = new IncidentReport("INC-001", "Email palsu HRD", "Minta login ulang", "Andi", risk);
             System.out.println(r);
 
-            coba(() -> r.addAction(new ContainmentAction("Isolasi PC")));   // status belum IN_PROGRESS
+            coba(() -> r.addAction(new ContainmentAction("Isolasi PC"), "Rina"));   // belum IN_PROGRESS
 
-            r.advance(); r.advance(); r.advance();
+            r.advance("Rina"); r.advance("Rina"); r.advance("Rina");
             System.out.println("Setelah advance x3: " + r.getStatus());
 
-            r.addAction(new ContainmentAction("Isolasi PC"));
-            coba(() -> r.resolve("Sudah beres"));                            // tindakan ada, tapi belum aman
+            r.addAction(new ContainmentAction("Isolasi PC"), "Rina");
+            coba(() -> r.resolve("Sudah beres", "Rina"));                           // belum aman
 
-            r.addAction(new EradicationAction("Hapus email dan reset password"));
-            r.addAction(new RecoveryAction("Pulihkan akun"));
-            r.addAction(new EradicationAction("Patch gateway"));
+            r.addAction(new EradicationAction("Hapus email dan reset password"), "Rina");
+            r.addAction(new RecoveryAction("Pulihkan akun"), "Rina");
+            r.addAction(new EradicationAction("Patch gateway"), "Rina");
             System.out.println(r);
 
-            r.resolve("Ancaman dinetralkan");
-            r.close();
+            r.resolve("Ancaman dinetralkan", "Rina");
+            r.close("Rina");
             System.out.println(r);
-            System.out.println("Riwayat: " + r.getHistory());
-            coba(() -> r.advance());                                         // sudah CLOSED
+            coba(() -> r.advance("Rina"));                                           // sudah CLOSED
+
+            System.out.println("\n=== Riwayat " + r.getId() + " ===");
+            for (ResolutionHistory h : r.getHistory()) System.out.println(h);
         } catch (InvalidIncidentException e) {
             System.out.println("Error tak terduga: " + e.getMessage());
         }
