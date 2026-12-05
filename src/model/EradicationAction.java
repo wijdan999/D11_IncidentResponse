@@ -1,13 +1,26 @@
 package model;
 
-import exception.InvalidIncidentException;
+import exception.BusinessRuleException;
 
-/** Menghilangkan akar penyebab ancaman. Efek paling besar. */
 public class EradicationAction extends ResponseAction {
-    public EradicationAction(String description) throws InvalidIncidentException { super(description); }
+    private static final double BASE_PERCENTAGE = 0.40;
+    private final String removedArtifact;
 
-    @Override protected int calculateEffectiveness(RiskAssessment risk) {
-        return Math.max(3, risk.getCurrentScore() / 2);
+    public EradicationAction(String actionId, String description, SecurityAnalyst executedBy, String removedArtifact)
+            throws BusinessRuleException {
+        super(actionId, description, executedBy);
+        this.removedArtifact = removedArtifact == null ? "" : removedArtifact.trim();
     }
-    @Override public String getType() { return "Eradication"; }
+
+    @Override
+    public ActionType getActionType() { return ActionType.ERADICATION; }
+
+    @Override
+    public int calculateEffectiveness(IncidentReport incident) {
+        double percentage = BASE_PERCENTAGE + specializationBonus(incident);
+        return (int) Math.round(incident.getRiskAssessment().getInitialScore() * percentage);
+    }
+
+    @Override
+    public String getDetail() { return removedArtifact; }
 }

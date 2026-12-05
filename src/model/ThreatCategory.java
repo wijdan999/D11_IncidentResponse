@@ -1,17 +1,41 @@
 package model;
 
-public class ThreatCategory {
-    private final String name;
-    private final int baseWeight; // bobot risiko dasar, 0-3
+import exception.BusinessRuleException;
 
-    public ThreatCategory(String name, int baseWeight) {
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("Nama kategori kosong");
-        if (baseWeight < 0 || baseWeight > 3) throw new IllegalArgumentException("Bobot harus 0-3");
-        this.name = name;
+public class ThreatCategory {
+    private final String categoryId;
+    private final String name;
+    private final String description;
+    private double baseWeight;
+
+    public ThreatCategory(String categoryId, String name, String description, double baseWeight)
+            throws BusinessRuleException {
+        if (categoryId == null || categoryId.isBlank()) throw new BusinessRuleException("VALIDASI", "ID kategori wajib diisi");
+        if (name == null || name.isBlank()) throw new BusinessRuleException("VALIDASI", "Nama kategori wajib diisi");
+        this.categoryId = categoryId.trim();
+        this.name = name.trim();
+        this.description = description == null ? "" : description.trim();
+        setBaseWeight(baseWeight);
+    }
+
+    public void setBaseWeight(double baseWeight) throws BusinessRuleException {
+        if (baseWeight <= 0) throw new BusinessRuleException("BR-01", "Bobot kategori harus lebih dari 0");
         this.baseWeight = baseWeight;
     }
 
+    public String getCategoryId() { return categoryId; }
     public String getName() { return name; }
-    public int getBaseWeight() { return baseWeight; }
-    @Override public String toString() { return name; }
+    public String getDescription() { return description; }
+    public double getBaseWeight() { return baseWeight; }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof ThreatCategory && ((ThreatCategory) o).categoryId.equals(categoryId);
+    }
+
+    @Override
+    public int hashCode() { return categoryId.hashCode(); }
+
+    @Override
+    public String toString() { return name; }
 }

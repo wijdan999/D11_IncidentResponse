@@ -1,67 +1,72 @@
 package model;
 
-import exception.AnalystUnavailableException;
-import java.util.ArrayList;
-import java.util.List;
+import exception.BusinessRuleException;
 
 public class SecurityAnalyst {
-    private final String id;
+    public static final int MAX_ACTIVE_INCIDENTS = 3;
+
+    private final String analystId;
     private final String name;
-    private final String specialization;
+    private final ThreatCategory specialization;
     private final AnalystLevel level;
-    private final int capacity;
     private AnalystStatus status = AnalystStatus.AVAILABLE;
-    private final List<IncidentReport> activeIncidents = new ArrayList<>();
+    private int activeIncidentCount = 0;
 
-    public SecurityAnalyst(String id, String name, String specialization, AnalystLevel level, int capacity) {
-        if (id == null || id.isBlank() || name == null || name.isBlank()) {
-            throw new IllegalArgumentException("ID dan nama analis wajib diisi");
-        }
-        if (capacity < 1) {
-            throw new IllegalArgumentException("Kapasitas minimal 1");
-        }
-        this.id = id;
+    public SecurityAnalyst(String analystId, String name, ThreatCategory specialization, AnalystLevel level)
+            throws BusinessRuleException {
+        if (analystId == null || analystId.isBlank()) throw new BusinessRuleException("VALIDASI", "ID analis wajib diisi");
+        if (name == null || name.isBlank()) throw new BusinessRuleException("VALIDASI", "Nama analis wajib diisi");
+        if (specialization == null || level == null) throw new BusinessRuleException("VALIDASI", "Spesialisasi dan level wajib diisi");
+        this.analystId = analystId.trim();
         this.name = name.trim();
-        this.specialization = specialization == null ? "" : specialization.trim();
+        this.specialization = specialization;
         this.level = level;
-        this.capacity = capacity;
     }
 
-    public boolean isSpecializedIn(IncidentReport report) {
-        return specialization.equalsIgnoreCase(report.getRisk().getCategory().getName());
+    public boolean isAvailable() { return status == AnalystStatus.AVAILABLE; }
+
+    public boolean hasCapacity() { return activeIncidentCount < MAX_ACTIVE_INCIDENTS; }
+
+    // BR-02: insiden CRITICAL hanya untuk spesialis yang sesuai atau level SENIOR
+    public boolean isQualifiedFor(IncidentReport incident) {
+        if (!isAvailable()) return false;
+        if (incident.getRiskAssessment().getLevel() == RiskLevel.CRITICAL) {
+            return specialization.equals(incident.getCategory()) || level == AnalystLevel.SENIOR;
+        }
+        return true;
     }
 
-    public void checkCanTake(IncidentReport report) throws AnalystUnavailableException {
-        if (status != AnalystStatus.AVAILABLE) {
-            throw new AnalystUnavailableException(name + " sedang tidak tersedia");
-        }
-        if (activeIncidents.size() >= capacity) {
-            throw new AnalystUnavailableException(name + " sudah penuh (" + capacity + " insiden aktif)");
-        }
-        // BR-02: insiden critical hanya untuk spesialis atau level senior ke atas
-        boolean critical = report.getRisk().getSeverity() == Severity.CRITICAL;
-        boolean levelCukup = level.compareTo(AnalystLevel.SENIOR) >= 0;
-        if (critical && !isSpecializedIn(report) && !levelCukup) {
-            throw new AnalystUnavailableException("Insiden CRITICAL butuh analis spesialis "
-                    + report.getRisk().getCategory().getName() + " atau level SENIOR ke atas");
-        }
+    public void takeIncident() throws BusinessRuleException {
+        if (!hasCapacity()) throw new BusinessRuleException("BR-03", name + " sudah menangani " + MAX_ACTIVE_INCIDENTS + " insiden aktif");
+        activeIncidentCount++;
+        refreshStatus();
     }
 
-    // sengaja tanpa public, supaya cuma IncidentReport yang bisa ubah beban analis
-    void take(IncidentReport report) { activeIncidents.add(report); }
-    void release(IncidentReport report) { activeIncidents.remove(report); }
+    public void releaseIncident() {
+        if (activeIncidentCount > 0) activeIncidentCount--;
+        refreshStatus();
+    }
 
-    public void setStatus(AnalystStatus status) { this.status = status; }
-    public AnalystStatus getStatus() { return status; }
-    public int getLoad() { return activeIncidents.size(); }
-    public int getCapacity() { return capacity; }
-    public String getId() { return id; }
+    // OFFLINE hanya diubah lewat setStatus, tidak ikut berubah otomatis
+    private void refreshStatus() {
+        if (status == AnalystStatus.OFFLINE) return;
+        status = hasCapacity() ? AnalystStatus.AVAILABLE : AnalystStatus.BUSY;
+    }
+
+    public void setStatus(AnalystStatus status) {
+        this.status = status;
+        refreshStatus();
+    }
+
+    public String getAnalystId() { return analystId; }
     public String getName() { return name; }
-    public String getSpecialization() { return specialization; }
+    public ThreatCategory getSpecialization() { return specialization; }
     public AnalystLevel getLevel() { return level; }
+    public AnalystStatus getStatus() { return status; }
+    public int getActiveIncidentCount() { return activeIncidentCount; }
 
     @Override
     public String toString() {
-        return name + " (" + specialization + ", " + level + ", beban " + getLoad() + "/" + capacity + ")";
+        return name + " (" + specialization + ", " + level + ", " + status + ", " + activeIncidentCount + "/" + MAX_ACTIVE_INCIDENTS + ")";
     }
 }

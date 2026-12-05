@@ -1,13 +1,26 @@
 package model;
 
-import exception.InvalidIncidentException;
+import exception.BusinessRuleException;
 
-/** Membatasi penyebaran ancaman. Efek kecil tapi selalu ada. */
 public class ContainmentAction extends ResponseAction {
-    public ContainmentAction(String description) throws InvalidIncidentException { super(description); }
+    private static final double BASE_PERCENTAGE = 0.30;
+    private final String isolationTarget;
 
-    @Override protected int calculateEffectiveness(RiskAssessment risk) {
-        return Math.max(2, risk.getCurrentScore() / 4);
+    public ContainmentAction(String actionId, String description, SecurityAnalyst executedBy, String isolationTarget)
+            throws BusinessRuleException {
+        super(actionId, description, executedBy);
+        this.isolationTarget = isolationTarget == null ? "" : isolationTarget.trim();
     }
-    @Override public String getType() { return "Containment"; }
+
+    @Override
+    public ActionType getActionType() { return ActionType.CONTAINMENT; }
+
+    @Override
+    public int calculateEffectiveness(IncidentReport incident) {
+        double percentage = BASE_PERCENTAGE + specializationBonus(incident);
+        return (int) Math.round(incident.getRiskAssessment().getInitialScore() * percentage);
+    }
+
+    @Override
+    public String getDetail() { return isolationTarget; }
 }

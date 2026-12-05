@@ -1,30 +1,47 @@
 package model;
 
-import exception.InvalidIncidentException;
+import exception.BusinessRuleException;
+import java.time.LocalDateTime;
 
-/** Abstraction: kelas induk semua tindakan penanganan. Tidak bisa dibuat objeknya langsung. */
 public abstract class ResponseAction {
-    private final String description;
+    protected final String actionId;
+    protected final String description;
+    protected LocalDateTime executedAt;
+    protected final SecurityAnalyst executedBy;
+    protected int reductionPoints;
 
-    protected ResponseAction(String description) throws InvalidIncidentException {
-        if (description == null || description.isBlank())
-            throw new InvalidIncidentException("Deskripsi tindakan wajib diisi");
+    protected ResponseAction(String actionId, String description, SecurityAnalyst executedBy)
+            throws BusinessRuleException {
+        if (actionId == null || actionId.isBlank()) throw new BusinessRuleException("VALIDASI", "ID tindakan wajib diisi");
+        if (description == null || description.isBlank()) throw new BusinessRuleException("VALIDASI", "Deskripsi tindakan wajib diisi");
+        if (executedBy == null) throw new BusinessRuleException("VALIDASI", "Pelaksana tindakan wajib ada");
+        this.actionId = actionId.trim();
         this.description = description.trim();
+        this.executedBy = executedBy;
     }
 
-    /** Dibuat berbeda di tiap subkelas (polymorphism). */
-    protected abstract int calculateEffectiveness(RiskAssessment risk);
+    public abstract ActionType getActionType();
 
-    public abstract String getType();
+    public abstract int calculateEffectiveness(IncidentReport incident);
 
-    /** Method yang sama untuk semua tindakan: hitung efektivitas, turunkan risiko. */
-    public final int execute(RiskAssessment risk) {
-        int reduction = calculateEffectiveness(risk);
-        risk.reduceBy(reduction);
-        return reduction;
+    public abstract String getDetail();
+
+    // BR-06: hitung efektivitas, simpan hasilnya, lalu turunkan skor risiko
+    public int execute(IncidentReport incident) {
+        int points = calculateEffectiveness(incident);
+        this.reductionPoints = points;
+        this.executedAt = LocalDateTime.now();
+        incident.getRiskAssessment().applyReduction(points);
+        return points;
     }
 
+    protected double specializationBonus(IncidentReport incident) {
+        return executedBy.getSpecialization().equals(incident.getCategory()) ? 0.10 : 0.0;
+    }
+
+    public String getActionId() { return actionId; }
     public String getDescription() { return description; }
-
-    @Override public String toString() { return getType() + ": " + description; }
+    public LocalDateTime getExecutedAt() { return executedAt; }
+    public SecurityAnalyst getExecutedBy() { return executedBy; }
+    public int getReductionPoints() { return reductionPoints; }
 }

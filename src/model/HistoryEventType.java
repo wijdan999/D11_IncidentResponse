@@ -1,0 +1,3 @@
+package model;
+
+public enum HistoryEventType { INCIDENT_REPORTED, STATUS_CHANGED, ANALYST_ASSIGNED, ACTION_EXECUTED }

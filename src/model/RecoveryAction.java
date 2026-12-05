@@ -1,13 +1,26 @@
 package model;
 
-import exception.InvalidIncidentException;
+import exception.BusinessRuleException;
 
-/** Memulihkan sistem ke kondisi normal. Efek sedang. */
 public class RecoveryAction extends ResponseAction {
-    public RecoveryAction(String description) throws InvalidIncidentException { super(description); }
+    private static final double BASE_PERCENTAGE = 0.30;
+    private final String restoreSource;
 
-    @Override protected int calculateEffectiveness(RiskAssessment risk) {
-        return Math.max(1, risk.getCurrentScore() / 3);
+    public RecoveryAction(String actionId, String description, SecurityAnalyst executedBy, String restoreSource)
+            throws BusinessRuleException {
+        super(actionId, description, executedBy);
+        this.restoreSource = restoreSource == null ? "" : restoreSource.trim();
     }
-    @Override public String getType() { return "Recovery"; }
+
+    @Override
+    public ActionType getActionType() { return ActionType.RECOVERY; }
+
+    @Override
+    public int calculateEffectiveness(IncidentReport incident) {
+        double percentage = BASE_PERCENTAGE + specializationBonus(incident);
+        return (int) Math.round(incident.getRiskAssessment().getInitialScore() * percentage);
+    }
+
+    @Override
+    public String getDetail() { return restoreSource; }
 }

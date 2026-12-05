@@ -1,3 +1,3 @@
 package model;
 
-public enum AnalystStatus { AVAILABLE, UNAVAILABLE }
+public enum AnalystStatus { AVAILABLE, BUSY, OFFLINE }
