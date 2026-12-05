@@ -5,27 +5,37 @@ public class Main {
     public static void main(String[] args) {
         try {
             RiskAssessment risk = new RiskAssessment(new ThreatCategory("Phishing", 1), 4, 4);
-            System.out.println("Skor awal: " + risk.getCurrentScore() + " (" + risk.getSeverity() + ")\n");
+            IncidentReport r = new IncidentReport("INC-001", "Email palsu HRD", "Minta login ulang", "Andi", risk);
+            System.out.println(r);
 
-            // Satu tipe (ResponseAction), banyak bentuk objek: inilah polymorphism
-            ResponseAction[] rencana = {
-                new ContainmentAction("Isolasi komputer yang terinfeksi"),
-                new EradicationAction("Hapus email berbahaya dan reset password"),
-                new RecoveryAction("Pulihkan akun dari backup"),
-                new EradicationAction("Patch celah di gateway email")
-            };
+            coba(() -> r.addAction(new ContainmentAction("Isolasi PC")));   // status belum IN_PROGRESS
 
-            for (ResponseAction a : rencana) {
-                int turun = a.execute(risk);
-                System.out.println(a);
-                System.out.println("  turun " + turun + " -> skor " + risk.getCurrentScore()
-                        + " (" + risk.getSeverity() + ")" + (risk.isSafe() ? "  [AMAN]" : ""));
-            }
+            r.advance(); r.advance(); r.advance();
+            System.out.println("Setelah advance x3: " + r.getStatus());
 
-            // new ResponseAction("x");  // error: kelas abstract tidak boleh dibuat objeknya
-            new ContainmentAction(" "); // sengaja salah
+            r.addAction(new ContainmentAction("Isolasi PC"));
+            coba(() -> r.resolve("Sudah beres"));                            // tindakan ada, tapi belum aman
+
+            r.addAction(new EradicationAction("Hapus email dan reset password"));
+            r.addAction(new RecoveryAction("Pulihkan akun"));
+            r.addAction(new EradicationAction("Patch gateway"));
+            System.out.println(r);
+
+            r.resolve("Ancaman dinetralkan");
+            r.close();
+            System.out.println(r);
+            System.out.println("Riwayat: " + r.getHistory());
+            coba(() -> r.advance());                                         // sudah CLOSED
         } catch (InvalidIncidentException e) {
-            System.out.println("\nDitolak: " + e.getMessage());
+            System.out.println("Error tak terduga: " + e.getMessage());
         }
+    }
+
+    interface Langkah { void run() throws InvalidIncidentException; }
+
+    /** Menjalankan langkah yang DIHARAPKAN gagal, lalu mencetak alasannya. */
+    static void coba(Langkah l) {
+        try { l.run(); System.out.println("  (seharusnya gagal!)"); }
+        catch (InvalidIncidentException e) { System.out.println("  Ditolak: " + e.getMessage()); }
     }
 }
