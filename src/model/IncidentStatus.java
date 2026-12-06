@@ -7,4 +7,4 @@ public enum IncidentStatus {
     public boolean canTransitionTo(IncidentStatus next) {
         return next != null && next.ordinal() == ordinal() + 1;
     }
-}
+}

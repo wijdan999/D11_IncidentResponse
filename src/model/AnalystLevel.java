@@ -1,3 +1,3 @@
 package model;
 
-public enum AnalystLevel { JUNIOR, MIDDLE, SENIOR }
+public enum AnalystLevel { JUNIOR, MIDDLE, SENIOR }

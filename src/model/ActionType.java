@@ -1,3 +1,3 @@
 package model;
 
-public enum ActionType { CONTAINMENT, ERADICATION, RECOVERY }
+public enum ActionType { CONTAINMENT, ERADICATION, RECOVERY }

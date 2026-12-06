@@ -47,4 +47,4 @@ public abstract class ResponseAction {
     public LocalDateTime getExecutedAt() { return executedAt; }
     public SecurityAnalyst getExecutedBy() { return executedBy; }
     public int getReductionPoints() { return reductionPoints; }
-}
+}

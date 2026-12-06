@@ -23,4 +23,4 @@ public class EradicationAction extends ResponseAction {
 
     @Override
     public String getDetail() { return removedArtifact; }
-}
+}

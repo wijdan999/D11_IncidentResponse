@@ -9,4 +9,4 @@ public enum RiskLevel {
         if (score <= 19) return HIGH;
         return CRITICAL;
     }
-}
+}

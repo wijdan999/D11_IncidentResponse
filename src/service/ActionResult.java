@@ -42,7 +42,8 @@ public class ActionResult {
     @Override
     public String toString() {
         String level = levelBefore == levelAfter ? levelAfter.toString() : levelBefore + " -> " + levelAfter;
-        return "Tindakan: " + actionType + " | Poin penurunan: " + reductionPoints
+        String type = actionType.name().charAt(0) + actionType.name().substring(1).toLowerCase();
+        return "Tindakan: " + type + " | Poin penurunan: " + reductionPoints
                 + " | Skor: " + scoreBefore + " -> " + scoreAfter + " | Level: " + level + " | Status: " + status;
     }
 }

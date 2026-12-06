@@ -45,7 +45,7 @@ public class SecurityAnalyst {
             throw new BusinessRuleException("BR-02", name + " tidak tersedia (status " + status + ")");
         }
         if (!isQualifiedFor(incident)) {
-            throw new BusinessRuleException("BR-02", "Bukan spesialis " + incident.getCategory() + " dan belum berlevel SENIOR (level " + level + ")");
+            throw new BusinessRuleException("BR-02", "Bukan spesialis " + incident.getCategory() + " dan belum SENIOR (level " + level + ")");
         }
     }
 
@@ -92,4 +92,4 @@ public class SecurityAnalyst {
     public String toString() {
         return name + " (" + specialization + ", " + level + ", " + status + ", " + activeIncidentCount + "/" + MAX_ACTIVE_INCIDENTS + ")";
     }
-}
+}

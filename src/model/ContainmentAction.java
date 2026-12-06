@@ -23,4 +23,4 @@ public class ContainmentAction extends ResponseAction {
 
     @Override
     public String getDetail() { return isolationTarget; }
-}
+}

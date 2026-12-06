@@ -20,6 +20,7 @@ public class AppContext {
     private final IncidentService incidentService = new IncidentService(incidents, categories);
     private final AssignmentService assignmentService = new AssignmentService(incidents, analysts);
     private final ResponseService responseService = new ResponseService(incidents, analysts);
+    private final CategoryService categoryService = new CategoryService(categories);
     private final ReportService reportService = new ReportService(incidents, categories);
     private final ScenarioGenerator scenarioGenerator = new ScenarioGenerator(incidentService, categories);
 
@@ -33,6 +34,7 @@ public class AppContext {
     public IncidentService getIncidentService() { return incidentService; }
     public AssignmentService getAssignmentService() { return assignmentService; }
     public ResponseService getResponseService() { return responseService; }
+    public CategoryService getCategoryService() { return categoryService; }
     public ReportService getReportService() { return reportService; }
     public ScenarioGenerator getScenarioGenerator() { return scenarioGenerator; }
 

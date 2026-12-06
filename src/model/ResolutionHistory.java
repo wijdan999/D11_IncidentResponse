@@ -38,4 +38,4 @@ public class ResolutionHistory {
     public HistoryEventType getEventType() { return eventType; }
     public String getNote() { return note; }
     public int getRiskScoreSnapshot() { return riskScoreSnapshot; }
-}
+}

@@ -17,4 +17,4 @@ public class BusinessRuleException extends Exception {
 
     public String getRuleCode() { return ruleCode; }
     public String getSuggestion() { return suggestion; }
-}
+}

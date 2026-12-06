@@ -139,4 +139,4 @@ public class IncidentReport implements Comparable<IncidentReport> {
         return incidentId + " | " + title + " | " + riskAssessment.getLevel() + " (" + riskAssessment.getCurrentScore() + ") | "
                 + status + " | " + (assignedAnalyst == null ? "-" : assignedAnalyst.getName());
     }
-}
+}

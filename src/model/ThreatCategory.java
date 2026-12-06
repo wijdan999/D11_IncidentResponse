@@ -7,8 +7,8 @@ public class ThreatCategory {
     public static final double MAX_WEIGHT = 2.0;
 
     private final String categoryId;
-    private final String name;
-    private final String description;
+    private String name;
+    private String description;
     private double baseWeight;
 
     public ThreatCategory(String categoryId, String name, String description, double baseWeight)
@@ -28,6 +28,14 @@ public class ThreatCategory {
         this.baseWeight = baseWeight;
     }
 
+    // KF-02: Auditor/Admin mengubah data kategori; semua nilai divalidasi dulu supaya objek tidak berubah setengah jalan
+    public void update(String name, String description, double baseWeight) throws BusinessRuleException {
+        if (name == null || name.isBlank()) throw new BusinessRuleException("VALIDASI", "Nama kategori wajib diisi");
+        setBaseWeight(baseWeight);
+        this.name = name.trim();
+        this.description = description == null ? "" : description.trim();
+    }
+
     public String getCategoryId() { return categoryId; }
     public String getName() { return name; }
     public String getDescription() { return description; }
@@ -43,4 +51,4 @@ public class ThreatCategory {
 
     @Override
     public String toString() { return name; }
-}
+}

@@ -46,4 +46,4 @@ public class RiskAssessment {
     public int getInitialScore() { return initialScore; }
     public int getCurrentScore() { return currentScore; }
     public RiskLevel getLevel() { return level; }
-}
+}

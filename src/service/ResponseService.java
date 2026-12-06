@@ -1,6 +1,7 @@
 package service;
 
 import exception.BusinessRuleException;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import model.ActionType;
@@ -31,6 +32,15 @@ public class ResponseService {
         return incidents.findByAnalyst(analyst).stream()
                 .filter(i -> i.getStatus() == IncidentStatus.ASSIGNED || i.getStatus() == IncidentStatus.IN_PROGRESS)
                 .collect(Collectors.toList());
+    }
+
+    // Semua insiden yang dipegang analis (aktif lebih dulu, lalu yang sudah selesai), untuk panel "Insiden Saya"
+    public List<IncidentReport> getIncidentsOf(String analystId) throws BusinessRuleException {
+        SecurityAnalyst analyst = analysts.requireById(analystId);
+        List<IncidentReport> mine = incidents.findByAnalyst(analyst);
+        mine.sort(Comparator.comparing((IncidentReport i) -> i.getStatus() == IncidentStatus.RESOLVED || i.getStatus() == IncidentStatus.CLOSED)
+                .thenComparing(Comparator.naturalOrder()));
+        return mine;
     }
 
     // Langkah b UC-03: ASSIGNED -> IN_PROGRESS saat analis mulai menangani
