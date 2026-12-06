@@ -1,6 +1,9 @@
 package service;
 
 import exception.BusinessRuleException;
+import exception.StorageException;
+import java.nio.file.Path;
+import repository.CsvStorage;
 import model.AnalystLevel;
 import model.IncidentReport;
 import model.IncidentStatus;
@@ -24,6 +27,9 @@ public class AppContext {
     private final ReportService reportService = new ReportService(incidents, categories);
     private final ScenarioGenerator scenarioGenerator = new ScenarioGenerator(incidentService, categories);
 
+    private CsvStorage storage;
+    private String storageError;
+
     public AppContext() throws BusinessRuleException {
         categories.seedDefaultCategories();
     }
@@ -37,6 +43,61 @@ public class AppContext {
     public CategoryService getCategoryService() { return categoryService; }
     public ReportService getReportService() { return reportService; }
     public ScenarioGenerator getScenarioGenerator() { return scenarioGenerator; }
+
+    // Mengaktifkan penyimpanan CSV di folder dir: data lama dimuat bila ada, kalau belum ada dipakai data contoh.
+    // Setelah itu setiap perubahan tersimpan otomatis. Mengembalikan pesan untuk pengguna bila data lama rusak, selain itu null.
+    public String enablePersistence(Path dir) throws StorageException {
+        storage = new CsvStorage(dir);
+        String notice = null;
+        try {
+            if (storage.hasData()) {
+                storage.load(categories, analysts, incidents);
+            } else {
+                loadSampleData();
+                storage.save(categories, analysts, incidents);
+            }
+        } catch (StorageException | BusinessRuleException e) {
+            if (e instanceof StorageException && !storage.hasData()) throw (StorageException) e;
+            // Data lama tidak bisa dibaca: simpan sebagai cadangan, lalu mulai lagi dari data contoh
+            String backup = storage.backupCorrupted();
+            resetData();
+            storage.save(categories, analysts, incidents);
+            notice = "Data tersimpan tidak bisa dibaca (" + e.getMessage() + "). Berkas lama dipindahkan ke "
+                    + dir.resolve(backup) + " dan aplikasi dimulai dengan data contoh.";
+        }
+        Runnable autosave = this::autosave;
+        categories.setOnChange(autosave);
+        analysts.setOnChange(autosave);
+        incidents.setOnChange(autosave);
+        return notice;
+    }
+
+    private void resetData() throws StorageException {
+        try {
+            categories.clear();
+            analysts.clear();
+            incidents.clear();
+            categories.seedDefaultCategories();
+            loadSampleData();
+        } catch (BusinessRuleException e) {
+            throw new StorageException("Gagal menyiapkan data contoh: " + e.getMessage(), e);
+        }
+    }
+
+    private void autosave() {
+        try {
+            storage.save(categories, analysts, incidents);
+        } catch (StorageException e) {
+            storageError = e.getMessage();
+        }
+    }
+
+    // Pesan kegagalan simpan terakhir (sekali baca); null jika semua penyimpanan berhasil
+    public String takeStorageError() {
+        String e = storageError;
+        storageError = null;
+        return e;
+    }
 
     // Data contoh mengikuti wireframe: 5 analis dan 10 insiden dengan status beragam
     public void loadSampleData() throws BusinessRuleException {

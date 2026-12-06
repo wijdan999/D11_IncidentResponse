@@ -145,6 +145,8 @@ public class AppView extends JPanel implements Navigator {
         if (target == null) return;
         target.refresh();
         contentCards.show(content, screen);
+        String storageError = ctx.takeStorageError();
+        if (storageError != null) status("Peringatan: perubahan belum tersimpan ke berkas. " + storageError, true);
         for (Map.Entry<String, JButton> e : navButtons.entrySet()) {
             boolean on = e.getKey().equals(screen);
             e.getValue().setBackground(on ? Theme.NAVY : Color.WHITE);

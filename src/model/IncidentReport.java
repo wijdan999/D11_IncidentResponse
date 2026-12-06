@@ -10,7 +10,7 @@ public class IncidentReport implements Comparable<IncidentReport> {
     private final String incidentId;
     private final String title;
     private final String description;
-    private final LocalDateTime reportedAt = LocalDateTime.now();
+    private final LocalDateTime reportedAt;
     private IncidentStatus status = IncidentStatus.REPORTED;
     private final ThreatCategory category;
     private final RiskAssessment riskAssessment;
@@ -29,9 +29,45 @@ public class IncidentReport implements Comparable<IncidentReport> {
         this.title = title.trim();
         this.description = description.trim();
         this.category = category;
+        this.reportedAt = LocalDateTime.now();
         // Komposisi: RiskAssessment dibuat dan dimiliki penuh oleh IncidentReport, bobot diambil dari kategori (BR-01)
         this.riskAssessment = new RiskAssessment(impact, likelihood, category.getBaseWeight());
         record(HistoryEventType.INCIDENT_REPORTED, reporter.trim(), "Insiden dilaporkan");
+    }
+
+    private IncidentReport(String incidentId, String title, String description, ThreatCategory category, RiskAssessment riskAssessment,
+                           LocalDateTime reportedAt, IncidentStatus status, SecurityAnalyst assignedAnalyst,
+                           List<ResponseAction> actions, List<ResolutionHistory> histories) {
+        this.incidentId = incidentId.trim();
+        this.title = title.trim();
+        this.description = description.trim();
+        this.category = category;
+        this.riskAssessment = riskAssessment;
+        this.reportedAt = reportedAt;
+        this.status = status;
+        this.assignedAnalyst = assignedAnalyst;
+        this.actions.addAll(actions);
+        this.histories.addAll(histories);
+    }
+
+    // Memulihkan insiden dari penyimpanan tanpa membuat catatan riwayat baru.
+    // Beban analis dihitung ulang dari insiden aktif, jadi tidak perlu disimpan terpisah.
+    public static IncidentReport restore(String incidentId, String title, String description, ThreatCategory category,
+                                         RiskAssessment riskAssessment, LocalDateTime reportedAt, IncidentStatus status,
+                                         SecurityAnalyst assignedAnalyst, List<ResponseAction> actions,
+                                         List<ResolutionHistory> histories) throws BusinessRuleException {
+        if (incidentId == null || incidentId.isBlank() || title == null || title.isBlank() || description == null || description.isBlank()
+                || category == null || riskAssessment == null || reportedAt == null || status == null) {
+            throw new BusinessRuleException("VALIDASI", "Data insiden tersimpan tidak lengkap");
+        }
+        boolean active = status == IncidentStatus.ASSIGNED || status == IncidentStatus.IN_PROGRESS;
+        if (active && assignedAnalyst == null) {
+            throw new BusinessRuleException("VALIDASI", "Insiden " + incidentId + " berstatus " + status + " tetapi tidak punya analis");
+        }
+        IncidentReport report = new IncidentReport(incidentId, title, description, category, riskAssessment, reportedAt, status,
+                assignedAnalyst, actions, histories);
+        if (active) assignedAnalyst.takeIncident();
+        return report;
     }
 
     // BR-04: status hanya maju satu langkah, CLOSED butuh minimal satu tindakan
@@ -41,7 +77,7 @@ public class IncidentReport implements Comparable<IncidentReport> {
             throw new BusinessRuleException("BR-04", "Status tidak boleh berubah dari " + status + " ke " + newStatus);
         }
         if (newStatus == IncidentStatus.CLOSED && !canBeClosed()) {
-            throw new BusinessRuleException("BR-04", "Insiden belum punya tindakan penanganan, belum bisa ditutup");
+            throw new BusinessRuleException("BR-04", "Insiden tidak dapat ditutup karena belum ada tindakan penanganan yang dijalankan.");
         }
         if (newStatus == IncidentStatus.RESOLVED && !riskAssessment.isSafe()) {
             throw new BusinessRuleException("BR-06", "Skor risiko masih " + riskAssessment.getCurrentScore()

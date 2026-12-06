@@ -20,6 +20,22 @@ public abstract class ResponseAction {
         this.executedBy = executedBy;
     }
 
+    // Memulihkan tindakan yang sudah dijalankan dari penyimpanan (hasil dan waktunya diisi apa adanya)
+    public static ResponseAction restore(ActionType type, String actionId, String description, SecurityAnalyst executedBy,
+                                         String detail, int reductionPoints, LocalDateTime executedAt) throws BusinessRuleException {
+        if (type == null || executedAt == null) throw new BusinessRuleException("VALIDASI", "Data tindakan tersimpan tidak lengkap");
+        ResponseAction action;
+        switch (type) {
+            case CONTAINMENT: action = new ContainmentAction(actionId, description, executedBy, detail); break;
+            case ERADICATION: action = new EradicationAction(actionId, description, executedBy, detail); break;
+            case RECOVERY: action = new RecoveryAction(actionId, description, executedBy, detail); break;
+            default: throw new BusinessRuleException("VALIDASI", "Jenis tindakan tidak dikenal: " + type);
+        }
+        action.reductionPoints = Math.max(0, reductionPoints);
+        action.executedAt = executedAt;
+        return action;
+    }
+
     public abstract ActionType getActionType();
 
     public abstract int calculateEffectiveness(IncidentReport incident);

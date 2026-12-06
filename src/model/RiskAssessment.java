@@ -19,6 +19,24 @@ public class RiskAssessment {
         calculateScore(baseWeight);
     }
 
+    private RiskAssessment(int impact, int likelihood, int initialScore, int currentScore) throws BusinessRuleException {
+        validateRange(impact);
+        validateRange(likelihood);
+        if (initialScore < 1 || initialScore > 25 || currentScore < 0 || currentScore > initialScore) {
+            throw new BusinessRuleException("VALIDASI", "Skor risiko tersimpan tidak valid (awal " + initialScore + ", saat ini " + currentScore + ")");
+        }
+        this.impact = impact;
+        this.likelihood = likelihood;
+        this.initialScore = initialScore;
+        this.currentScore = currentScore;
+        updateLevel();
+    }
+
+    // Memulihkan penilaian dari penyimpanan; skor awal disimpan apa adanya karena bobot kategori bisa berubah setelahnya
+    public static RiskAssessment restore(int impact, int likelihood, int initialScore, int currentScore) throws BusinessRuleException {
+        return new RiskAssessment(impact, likelihood, initialScore, currentScore);
+    }
+
     // BR-01: skor = impact x likelihood x bobot kategori, dibatasi 1 sampai 25
     private int calculateScore(double baseWeight) {
         int score = (int) Math.round(impact * likelihood * baseWeight);

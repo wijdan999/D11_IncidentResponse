@@ -67,7 +67,8 @@ public class AssignmentService {
                 .filter(a -> a != rejected)
                 .map(SecurityAnalyst::getName)
                 .collect(Collectors.joining(", "));
-        return new BusinessRuleException(e.getRuleCode(), e.getMessage(),
+        String message = e.getRuleCode().equals("BR-03") ? e.getMessage() + ". Pilih analis lain yang tersedia." : e.getMessage();
+        return new BusinessRuleException(e.getRuleCode(), message,
                 names.isEmpty() ? "Tidak ada analis lain yang memenuhi syarat" : names);
     }
 }

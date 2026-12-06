@@ -1,7 +1,11 @@
 import exception.BusinessRuleException;
 import model.*;
 import service.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Random;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -192,6 +196,61 @@ public class TestRunner {
         cek("Filter antrean: REPORTED + CRITICAL memuat Ransomware server keuangan",
                 is.search(null, IncidentStatus.REPORTED, RiskLevel.CRITICAL, null).stream().anyMatch(i -> i.getTitle().contains("Ransomware")),
                 is.search(null, IncidentStatus.REPORTED, RiskLevel.CRITICAL, null).size() + " hasil");
+
+        System.out.println("\n=== 11. Penyimpanan CSV ===");
+        int tahun = java.time.LocalDate.now().getYear();
+        String i1 = "INC-" + tahun + "-001";
+        Path dir = Files.createTempDirectory("d11-uji");
+        AppContext c1 = new AppContext();
+        cek("Folder kosong: data contoh dipakai dan langsung ditulis ke CSV", c1.enablePersistence(dir) == null
+                && Files.exists(dir.resolve("incidents.csv")) && Files.exists(dir.resolve("histories.csv")) && c1.getReportService().countTotal() == 10, dir.toString());
+        c1.getAssignmentService().assignAnalyst(i1, "ANL-001", "SOC Manager");
+        c1.getResponseService().startHandling(i1, "ANL-001");
+        String deskripsiSulit = "Blokir, \"email\" pengirim\nbaris kedua";
+        c1.getResponseService().executeAction(i1, "ANL-001", ActionType.CONTAINMENT, deskripsiSulit, "mail-gateway-01");
+        c1.getCategoryService().createCategory("Insider Threat", "Ancaman dari dalam, bukan luar", 1.4);
+        SecurityAnalyst analisOffline = c1.getAnalysts().requireById("ANL-005");
+        analisOffline.setStatus(AnalystStatus.OFFLINE);
+        c1.getAnalysts().save(analisOffline);
+        IncidentReport asli = c1.getIncidents().requireById(i1);
+
+        AppContext c2 = new AppContext();
+        cek("Muat ulang dari CSV tanpa pesan kesalahan", c2.enablePersistence(dir) == null, "");
+        IncidentReport muat = c2.getIncidents().requireById(i1);
+        cek("Insiden pulih utuh (status, skor, analis, jumlah riwayat dan tindakan)",
+                muat.getStatus() == IncidentStatus.IN_PROGRESS && muat.getRiskAssessment().getCurrentScore() == 12
+                        && muat.getRiskAssessment().getInitialScore() == 20 && muat.getAssignedAnalyst().getName().equals("Andi Pratama")
+                        && muat.getHistories().size() == asli.getHistories().size() && muat.getActions().size() == 1, muat.toString());
+        cek("Teks berisi koma, tanda kutip, dan baris baru tidak berubah", muat.getActions().get(0).getDescription().equals(deskripsiSulit),
+                muat.getActions().get(0).getDescription().replace("\n", "\\n"));
+        cek("Beban analis dihitung ulang dari insiden aktif (Andi 2/3, Dodi 3/3 BUSY)",
+                c2.getAnalysts().requireById("ANL-001").getActiveIncidentCount() == 2
+                        && c2.getAnalysts().requireById("ANL-004").getStatus() == AnalystStatus.BUSY, "");
+        cek("Status OFFLINE analis dan kategori baru ikut tersimpan",
+                c2.getAnalysts().requireById("ANL-005").getStatus() == AnalystStatus.OFFLINE
+                        && c2.getCategories().findByName("Insider Threat").get().getBaseWeight() == 1.4
+                        && c2.getCategories().findByName("Insider Threat").get().getDescription().equals("Ancaman dari dalam, bukan luar"), "");
+        IncidentReport insidenLanjut = c2.getIncidentService().createIncident("Uji lanjut", "Isi", "CAT-002", 1, 1, "Pelapor");
+        c2.getResponseService().executeAction(i1, "ANL-001", ActionType.ERADICATION, "Hapus payload", "payload.eml");
+        cek("ID insiden dan tindakan berlanjut setelah muat ulang (INC-011, ACT-0002)",
+                insidenLanjut.getIncidentId().endsWith("-011") && muat.getActions().get(1).getActionId().equals("ACT-0002"),
+                insidenLanjut.getIncidentId() + ", " + muat.getActions().get(1).getActionId());
+        Set<String> idRiwayat = new HashSet<>();
+        int jumlahRiwayat = 0;
+        for (IncidentReport x : c2.getIncidents().findAll()) {
+            for (ResolutionHistory h : x.getHistories()) { idRiwayat.add(h.getHistoryId()); jumlahRiwayat++; }
+        }
+        cek("ID riwayat tidak ada yang kembar", idRiwayat.size() == jumlahRiwayat, jumlahRiwayat + " catatan");
+
+        Files.writeString(dir.resolve("incidents.csv"), "id,judul\nINC-1,\"tidak ditutup");
+        AppContext c3 = new AppContext();
+        String pesan = c3.enablePersistence(dir);
+        boolean adaCadangan;
+        try (java.util.stream.Stream<Path> s = Files.list(dir)) { adaCadangan = s.anyMatch(p -> p.getFileName().toString().startsWith("rusak-")); }
+        cek("Berkas rusak: dicadangkan, aplikasi mulai dari data contoh, pengguna diberi pesan",
+                pesan != null && adaCadangan && c3.getReportService().countTotal() == 10, pesan == null ? "tanpa pesan" : "pesan ditampilkan");
+        AppContext c4 = new AppContext();
+        cek("Setelah pemulihan, data valid lagi dan bisa dimuat tanpa pesan", c4.enablePersistence(dir) == null && c4.getReportService().countTotal() == 10, "");
 
         System.out.println("\n=== Ringkasan: " + lulus + " lulus, " + gagal + " gagal ===");
     }

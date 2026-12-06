@@ -1,7 +1,9 @@
 import gui.AppView;
 import gui.Theme;
 import java.awt.Dimension;
+import java.nio.file.Path;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import service.AppContext;
 
@@ -9,7 +11,8 @@ import service.AppContext;
 public class Main {
     public static void main(String[] args) throws Exception {
         AppContext ctx = new AppContext();
-        ctx.loadSampleData();
+        // Data tersimpan di folder "data" (dibuat otomatis); hapus folder itu untuk mengembalikan data contoh
+        String notice = ctx.enablePersistence(Path.of("data"));
         SwingUtilities.invokeLater(() -> {
             Theme.install();
             JFrame frame = new JFrame("Cybersecurity Incident Response Simulator");
@@ -19,6 +22,7 @@ public class Main {
             frame.setSize(1280, 760);
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
+            if (notice != null) JOptionPane.showMessageDialog(frame, notice, "Data Tersimpan Rusak", JOptionPane.WARNING_MESSAGE);
         });
     }
 }

@@ -25,7 +25,21 @@ public class QueuePanel extends JPanel implements Refreshable {
     private final AppContext ctx;
     private final Session session;
     private final Navigator nav;
-    private final JTextField search = Theme.textField();
+    private final JTextField search = new JTextField() {
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (getText().isEmpty() && !isFocusOwner()) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setColor(Theme.MUTED);
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString("Cari insiden...", getInsets().left, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+                g2.dispose();
+            }
+        }
+    };
     private final JComboBox<String> statusBox = new JComboBox<>();
     private final JComboBox<String> riskBox = new JComboBox<>();
     private final JComboBox<String> categoryBox = new JComboBox<>();
@@ -46,9 +60,13 @@ public class QueuePanel extends JPanel implements Refreshable {
         top.add(Theme.heading("Antrean Insiden"), BorderLayout.NORTH);
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         filters.setOpaque(false);
+        search.setBorder(Theme.fieldBorder(false));
+        search.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent e) { search.repaint(); }
+            public void focusLost(java.awt.event.FocusEvent e) { search.repaint(); }
+        });
         search.setPreferredSize(new Dimension(230, 34));
         search.setToolTipText("Cari berdasarkan ID atau judul insiden");
-        filters.add(Theme.bold("Cari:"));
         filters.add(search);
         for (JComboBox<String> b : java.util.List.of(statusBox, riskBox, categoryBox)) {
             b.setPreferredSize(new Dimension(170, 34));

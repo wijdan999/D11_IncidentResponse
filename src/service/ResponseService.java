@@ -20,7 +20,6 @@ import repository.IncidentRepository;
 public class ResponseService {
     private final IncidentRepository incidents;
     private final AnalystRepository analysts;
-    private int actionSequence = 0;
 
     public ResponseService(IncidentRepository incidents, AnalystRepository analysts) {
         this.incidents = incidents;
@@ -71,11 +70,26 @@ public class ResponseService {
                 levelBefore, incident.getRiskAssessment().getLevel(), incident.getStatus());
     }
 
+    // Nomor berikutnya dihitung dari tindakan yang sudah tercatat, sehingga tetap benar setelah data dimuat dari file
+    private String nextActionId() {
+        int max = 0;
+        for (IncidentReport i : incidents.findAll()) {
+            for (ResponseAction a : i.getActions()) {
+                try {
+                    max = Math.max(max, Integer.parseInt(a.getActionId().substring(a.getActionId().lastIndexOf('-') + 1)));
+                } catch (NumberFormatException | IndexOutOfBoundsException ignored) {
+                    // ID tindakan tidak berpola ACT-nnnn: dilewati
+                }
+            }
+        }
+        return String.format("ACT-%04d", max + 1);
+    }
+
     // Factory method: membentuk objek turunan ResponseAction sesuai ActionType
     private ResponseAction createAction(ActionType type, String description, SecurityAnalyst analyst, String detail)
             throws BusinessRuleException {
         if (type == null) throw new BusinessRuleException("VALIDASI", "Jenis tindakan wajib dipilih");
-        String id = String.format("ACT-%04d", ++actionSequence);
+        String id = nextActionId();
         switch (type) {
             case CONTAINMENT: return new ContainmentAction(id, description, analyst, detail);
             case ERADICATION: return new EradicationAction(id, description, analyst, detail);
