@@ -130,13 +130,23 @@ public class HandlingPanel extends JPanel implements Refreshable {
         String[] captions = {"Membatasi penyebaran ancaman", "Menghapus akar penyebab", "Memulihkan layanan"};
         String[] names = {"Containment", "Eradication", "Recovery"};
         for (int i = 0; i < radios.length; i++) {
-            radios[i] = new JRadioButton("<html><b>" + names[i] + "</b><br><font color='#6B7280' size='2'>" + captions[i] + "</font></html>");
+            radios[i] = new JRadioButton(names[i]);
+            radios[i].setFont(radios[i].getFont().deriveFont(Font.BOLD, 13f));
             radios[i].setOpaque(false);
             radios[i].setFocusPainted(false);
             final int idx = i;
             radios[i].addActionListener(e -> updateCaption(idx));
             group.add(radios[i]);
-            radioRow.add(radios[i]);
+            JPanel col = new JPanel();
+            col.setOpaque(false);
+            col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+            JLabel cap = Theme.muted(captions[i]);
+            cap.setBorder(new EmptyBorder(0, 24, 0, 0));
+            radios[i].setAlignmentX(Component.LEFT_ALIGNMENT);
+            cap.setAlignmentX(Component.LEFT_ALIGNMENT);
+            col.add(radios[i]);
+            col.add(cap);
+            radioRow.add(col);
         }
         radios[0].setSelected(true);
 

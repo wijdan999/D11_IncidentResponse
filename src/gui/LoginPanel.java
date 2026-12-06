@@ -38,8 +38,18 @@ public class LoginPanel extends JPanel implements Refreshable {
         Role[] roles = Role.values();
         for (int i = 0; i < roles.length; i++) {
             Role r = roles[i];
-            JToggleButton b = new JToggleButton("<html><div style='text-align:center;width:150px'><b>"
-                    + r.getLabel() + "</b><br><font color='#6B7280' size='2'>" + r.getDescription() + "</font></div></html>");
+            JToggleButton b = new JToggleButton();
+            b.setLayout(new BoxLayout(b, BoxLayout.Y_AXIS));
+            JLabel name = new JLabel(r.getLabel());
+            name.setFont(name.getFont().deriveFont(Font.BOLD, 13f));
+            JLabel desc = new JLabel(r.getDescription());
+            desc.setFont(desc.getFont().deriveFont(11f));
+            desc.setForeground(Theme.MUTED);
+            name.setAlignmentX(Component.CENTER_ALIGNMENT);
+            desc.setAlignmentX(Component.CENTER_ALIGNMENT);
+            b.add(name);
+            b.add(Box.createVerticalStrut(5));
+            b.add(desc);
             b.setFocusPainted(false);
             b.setBackground(Color.WHITE);
             b.setOpaque(true);

@@ -10,6 +10,9 @@ import service.AppContext;
 // Pintu masuk aplikasi (GUI). Pengujian logika ada di TestRunner.
 public class Main {
     public static void main(String[] args) throws Exception {
+        // Harus diatur sebelum komponen Swing pertama dibuat
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
         AppContext ctx = new AppContext();
         // Data tersimpan di folder "data" (dibuat otomatis); hapus folder itu untuk mengembalikan data contoh
         String notice = ctx.enablePersistence(Path.of("data"));

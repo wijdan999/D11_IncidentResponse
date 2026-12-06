@@ -2,7 +2,9 @@ package gui;
 
 import exception.BusinessRuleException;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -170,17 +172,35 @@ public class AppView extends JPanel implements Navigator {
         JLabel title = new JLabel(dialogTitle);
         title.setForeground(Theme.RED);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 15f));
-        JLabel text = new JLabel("<html><body style='width:320px'>" + e.getRuleCode() + ": " + e.getMessage() + "</body></html>");
         msg.add(title);
         msg.add(Box.createVerticalStrut(8));
-        msg.add(text);
+        for (String line : wrap(e.getRuleCode() + ": " + e.getMessage(), 54)) msg.add(new JLabel(line));
         if (e.getSuggestion() != null) {
-            JLabel hint = new JLabel("<html><body style='width:320px'><b>Saran: " + e.getSuggestion() + "</b></body></html>");
-            hint.setForeground(Theme.NAVY);
             msg.add(Box.createVerticalStrut(8));
-            msg.add(hint);
+            for (String line : wrap("Saran: " + e.getSuggestion(), 54)) {
+                JLabel hint = new JLabel(line);
+                hint.setForeground(Theme.NAVY);
+                hint.setFont(hint.getFont().deriveFont(Font.BOLD));
+                msg.add(hint);
+            }
         }
         JOptionPane.showMessageDialog(this, msg, dialogTitle, JOptionPane.PLAIN_MESSAGE);
+    }
+
+    // Memecah teks per kata menjadi beberapa baris selebar width karakter
+    private static List<String> wrap(String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (line.length() > 0 && line.length() + 1 + word.length() > width) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            if (line.length() > 0) line.append(' ');
+            line.append(word);
+        }
+        if (line.length() > 0) lines.add(line.toString());
+        return lines;
     }
 
     @Override

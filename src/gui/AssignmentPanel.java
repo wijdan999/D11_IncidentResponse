@@ -98,7 +98,9 @@ public class AssignmentPanel extends JPanel implements Refreshable {
         summary.add(Theme.subheading("Ringkasan Insiden"));
         summary.add(Box.createVerticalStrut(12));
         if (incident == null) {
-            summary.add(Theme.muted("<html>Belum ada insiden dipilih.<br>Pilih satu insiden dari menu Antrean Insiden, lalu tekan Tugaskan.</html>"));
+            summary.add(Theme.muted("Belum ada insiden dipilih."));
+            summary.add(Theme.muted("Pilih satu insiden dari menu"));
+            summary.add(Theme.muted("Antrean Insiden, lalu tekan Tugaskan."));
         } else {
             addPair("ID Insiden", Theme.bold(incident.getIncidentId()));
             addPair("Judul", Theme.bold(incident.getTitle()));
@@ -153,12 +155,18 @@ public class AssignmentPanel extends JPanel implements Refreshable {
 
     // Baris analis yang tidak memenuhi syarat dipudarkan, seperti di wireframe
     private class AnalystCell extends DefaultTableCellRenderer {
+        private final JTextArea wrapCell = new JTextArea();
+
+        AnalystCell() {
+            wrapCell.setLineWrap(true);
+            wrapCell.setWrapStyleWord(true);
+            wrapCell.setOpaque(true);
+            wrapCell.setBorder(new EmptyBorder(7, 8, 4, 8));
+        }
+
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value, boolean sel, boolean foc, int row, int col) {
-            String text = String.valueOf(value);
-            // Keterangan panjang dibungkus ke baris berikutnya supaya terbaca penuh
-            if (col == 5) text = "<html><body style='width:" + (t.getColumnModel().getColumn(5).getWidth() - 40) + "px'>" + text + "</body></html>";
-            JLabel l = (JLabel) super.getTableCellRendererComponent(t, text, sel, false, row, col);
+            JLabel l = (JLabel) super.getTableCellRendererComponent(t, value, sel, false, row, col);
             boolean ok = row < rowReasons.size() && rowReasons.get(row) == null;
             l.setBorder(new EmptyBorder(0, 8, 0, 8));
             l.setBackground(sel ? Theme.SELECTED : ok ? Color.WHITE : INELIGIBLE_BG);
@@ -169,6 +177,16 @@ public class AssignmentPanel extends JPanel implements Refreshable {
                 l.setForeground(st == AnalystStatus.AVAILABLE ? (ok ? Theme.GREEN : Theme.MUTED) : st == AnalystStatus.BUSY ? Theme.ORANGE : Theme.MUTED);
             }
             if (col == 5 && ok) l.setForeground(Theme.GREEN);
+            if (col == 5) {
+                // Keterangan panjang dibungkus per kata tanpa HTML (teks HTML Swing kadang renggang di Windows)
+                wrapCell.setText(String.valueOf(value));
+                // Teks satu baris diturunkan sedikit agar sejajar vertikal dengan kolom lain
+                wrapCell.setBorder(new EmptyBorder(String.valueOf(value).length() <= 22 ? 14 : 7, 8, 4, 8));
+                wrapCell.setBackground(l.getBackground());
+                wrapCell.setForeground(l.getForeground());
+                wrapCell.setFont(l.getFont());
+                return wrapCell;
+            }
             return l;
         }
     }
