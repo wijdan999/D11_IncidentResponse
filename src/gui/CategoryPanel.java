@@ -12,7 +12,7 @@ import service.AppContext;
 
 // KF-02: Auditor/Admin mengelola kategori ancaman dan bobot dasarnya (wireframe halaman 9)
 public class CategoryPanel extends JPanel implements Refreshable {
-    private static final Locale ID = new Locale("id", "ID");
+    private static final Locale ID = Locale.forLanguageTag("id-ID");
 
     private final AppContext ctx;
     private final Navigator nav;

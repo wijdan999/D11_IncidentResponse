@@ -11,7 +11,6 @@ import repository.AnalystRepository;
 // Layar pemilihan peran (wireframe halaman 1)
 public class LoginPanel extends JPanel implements Refreshable {
     private final AnalystRepository analysts;
-    private final BiConsumer<Role, SecurityAnalyst> onEnter;
     private final JToggleButton[] cards = new JToggleButton[Role.values().length];
     private final JComboBox<SecurityAnalyst> analystCombo = new JComboBox<>();
     private final JLabel analystLabel = Theme.bold("Pilih nama analis:");
@@ -19,7 +18,6 @@ public class LoginPanel extends JPanel implements Refreshable {
 
     public LoginPanel(AnalystRepository analysts, BiConsumer<Role, SecurityAnalyst> onEnter) {
         this.analysts = analysts;
-        this.onEnter = onEnter;
         setBackground(Theme.BG);
         setLayout(new GridBagLayout());
 

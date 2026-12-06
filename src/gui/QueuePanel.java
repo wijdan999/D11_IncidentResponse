@@ -19,7 +19,7 @@ import service.AppContext;
 
 // KF-04: antrean insiden berurutan prioritas (wireframe halaman 3)
 public class QueuePanel extends JPanel implements Refreshable {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", new Locale("id", "ID"));
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID"));
     private static final int COL_ID = 0, COL_RISK = 4, COL_STATUS = 5;
 
     private final AppContext ctx;
